@@ -10,7 +10,8 @@ Use `freewish` to discover free, zero-login CC0 assets (2D/SVG, Audio/SFX, 3D GL
 ## Installation (Node.js >= 20)
 
 ```bash
-npm install -g github:xcoding1024/freewish
+npm install -g https://github.com/xcoding1024/freewish/archive/refs/heads/main.tar.gz
+# or: pnpm add -g github:xcoding1024/freewish
 ```
 
 Or run without global installation:

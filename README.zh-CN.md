@@ -16,10 +16,15 @@
 
 ## 安装方式
 
-### 方式一：通过 npm 全局安装（推荐）
+### 方式一：通过 npm 或 pnpm 全局安装（推荐）
 
 ```bash
-npm install -g github:xcoding1024/freewish
+# npm（兼容 npm 8–11，且无需本机安装 git）
+npm install -g https://github.com/xcoding1024/freewish/archive/refs/heads/main.tar.gz
+
+# 或使用 pnpm
+pnpm add -g github:xcoding1024/freewish
+
 freewish --version
 ```
 
@@ -91,7 +96,7 @@ freewish submit \
 
 支持 **Claude Code**、**Codex**、**Cursor**、**Antigravity** 等兼容 MCP 的 AI 客户端。
 
-全局安装后（`npm install -g github:xcoding1024/freewish`）：
+全局安装后（`npm install -g https://github.com/xcoding1024/freewish/archive/refs/heads/main.tar.gz`）：
 
 ```json
 {

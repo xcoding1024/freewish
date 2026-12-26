@@ -16,10 +16,15 @@ Official open-source CLI, local stdio **MCP Server**, and **Agent Skill** for [*
 
 ## Installation
 
-### Option 1: Install globally via npm (recommended)
+### Option 1: Install globally via npm or pnpm (recommended)
 
 ```bash
-npm install -g github:xcoding1024/freewish
+# npm (works across npm 8–11 without requiring git)
+npm install -g https://github.com/xcoding1024/freewish/archive/refs/heads/main.tar.gz
+
+# or pnpm
+pnpm add -g github:xcoding1024/freewish
+
 freewish --version
 ```
 
@@ -90,7 +95,7 @@ freewish submit \
 
 Works with **Claude Code**, **Codex**, **Cursor**, **Antigravity**, and any MCP-compatible client.
 
-After global installation (`npm install -g github:xcoding1024/freewish`):
+After global installation (`npm install -g https://github.com/xcoding1024/freewish/archive/refs/heads/main.tar.gz`):
 
 ```json
 {
