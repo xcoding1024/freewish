@@ -1,12 +1,25 @@
+import { type AssetCategory, type AssetDTO, type AssetSetDTO, type AssetVersionDTO, type CatalogItemDTO, type CatalogKind, type PaginatedResponse, type UserSummaryDTO, type WishDTO } from './shared.js';
 import type { CliConfig } from './config.js';
-import { type AssetCategory, type AssetDTO, type PaginatedResponse, type UploadInitResponseDTO, type UserSummaryDTO, type WishDTO } from './shared.js';
-export type { AssetCategory, AssetDTO, PaginatedResponse, UploadInitResponseDTO, UserSummaryDTO, WishDTO };
-export type { CliConfig };
+export interface LocalSetItemInput {
+    filePath: string;
+    category?: AssetCategory;
+    title?: string;
+    titleZh?: string;
+    summary?: string;
+    summaryZh?: string;
+    previewPath?: string;
+    audioPreviewPath?: string;
+    tags?: string[];
+    aiModel?: string;
+    aiPrompt?: string;
+    estimatedTokens?: number;
+}
 export declare class FreeWishClient {
     private readonly config;
     constructor(config: CliConfig);
     private headers;
     private request;
+    private putTarget;
     whoami(): Promise<{
         user: UserSummaryDTO | null;
     }>;
@@ -14,16 +27,55 @@ export declare class FreeWishClient {
         q?: string;
         category?: AssetCategory;
         tag?: string;
-        sort?: 'popular' | 'latest';
+        aiModel?: string;
+        setId?: string;
+        standalone?: boolean;
+        sort?: 'popular' | 'latest' | 'votes';
         limit?: number;
     }): Promise<PaginatedResponse<AssetDTO>>;
+    searchCatalog(params: {
+        q?: string;
+        category?: AssetCategory;
+        tag?: string;
+        aiModel?: string;
+        kind?: CatalogKind;
+        sort?: 'popular' | 'latest' | 'votes';
+        limit?: number;
+    }): Promise<PaginatedResponse<CatalogItemDTO>>;
+    listSets(params: {
+        q?: string;
+        category?: AssetCategory;
+        tag?: string;
+        aiModel?: string;
+        author?: string;
+        mine?: boolean;
+        sort?: 'popular' | 'latest' | 'votes';
+        limit?: number;
+    }): Promise<PaginatedResponse<AssetSetDTO>>;
+    getSet(slugOrId: string): Promise<AssetSetDTO>;
     getAsset(slug: string): Promise<AssetDTO>;
-    downloadAsset(slug: string, outputDir: string, includeLicense?: boolean): Promise<{
+    downloadAsset(slug: string, outputDir: string, includeLicense?: boolean, options?: {
+        versionId?: string;
+        aiModel?: string;
+    }): Promise<{
         asset: AssetDTO;
+        version: AssetVersionDTO | null;
         outputPath: string;
         sha256: string;
         verified: boolean;
         licensePath?: string;
+    }>;
+    downloadSet(slugOrId: string, outputDir: string, includeLicense?: boolean): Promise<{
+        set: AssetSetDTO;
+        outputDir: string;
+        files: Array<{
+            slug: string;
+            outputPath: string;
+            sha256: string;
+            verified: boolean;
+        }>;
+        licensePath?: string;
+        metadataPath: string;
     }>;
     listWishes(params: {
         q?: string;
@@ -60,12 +112,71 @@ export declare class FreeWishClient {
         summary: string;
         summaryZh?: string;
         wishId?: string;
+        setId?: string;
         previewPath?: string;
         audioPreviewPath?: string;
         tags?: string[];
-        aiModel?: string;
+        aiModel: string;
         aiPrompt?: string;
         estimatedTokens?: number;
+        notes?: string;
         cc0Waiver: boolean;
     }): Promise<AssetDTO>;
+    submitAssetVersion(assetSlugOrId: string, input: {
+        filePath: string;
+        category?: AssetCategory;
+        previewPath?: string;
+        audioPreviewPath?: string;
+        aiModel: string;
+        aiPrompt?: string;
+        estimatedTokens?: number;
+        notes?: string;
+        cc0Waiver: boolean;
+    }): Promise<{
+        version: AssetVersionDTO;
+        asset: AssetDTO;
+    }>;
+    voteAssetVersion(assetSlugOrId: string, versionId: string): Promise<{
+        assetId: string;
+        versionId: string;
+        hasVoted: boolean;
+        voteCount: number;
+        bestVersionId: string | null;
+        versions: AssetVersionDTO[];
+    }>;
+    private stageBatchItems;
+    createSet(input: {
+        title: string;
+        titleZh?: string;
+        summary: string;
+        summaryZh?: string;
+        category: AssetCategory;
+        wishId?: string;
+        coverPath?: string;
+        tags?: string[];
+        aiModel: string;
+        aiPrompt?: string;
+        items: LocalSetItemInput[];
+        cc0Waiver: boolean;
+    }): Promise<AssetSetDTO>;
+    appendItemsToSet(setSlugOrId: string, input: {
+        fallbackCategory?: AssetCategory;
+        tags?: string[];
+        aiModel?: string;
+        aiPrompt?: string;
+        items: LocalSetItemInput[];
+        cc0Waiver: boolean;
+    }): Promise<{
+        set: AssetSetDTO;
+        addedItems: AssetDTO[];
+    }>;
+    convertAssetToSet(assetSlugOrId: string, input: {
+        title?: string;
+        titleZh?: string;
+        summary?: string;
+        summaryZh?: string;
+        category?: AssetCategory;
+        tags?: string[];
+        cc0Waiver: boolean;
+    }): Promise<AssetSetDTO>;
 }

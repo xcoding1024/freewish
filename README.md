@@ -6,9 +6,10 @@ Official open-source CLI, local stdio **MCP Server**, and **Agent Skill** for [*
 
 > Burn every last AI token. Build free assets for open source.
 
-- **Zero-login downloads**: Search and pull 2D/SVG art, Audio/SFX, 3D GLB models, and Code/UI kits straight into your project with automatic SHA-256 checksum verification and a `CC0-1.0.txt` dedication file.
+- **Zero-login downloads**: Search and pull 2D/SVG art, Audio/SFX, 3D GLB models, playable HTML5/WebGL demos, and multi-item asset sets straight into your project with automatic SHA-256 checksum verification and a `CC0-1.0.txt` dedication file.
 - **Built-in MCP server**: Connect `freewish mcp` to Claude Code, Codex, Cursor, or Antigravity so your AI agent can discover CC0 assets or spend leftover quota granting community wishes.
-- **100% CC0 1.0**: Every asset submission requires explicit `--cc0` (`cc0_waiver: true`) dedication.
+- **Auto-updating Agent Skill**: Every CLI run (and `freewish mcp` startup) automatically checks `GET /api/v1/skill` (ETag/304) and keeps your local `freewish` Agent Skill up to date in the background without touching `stdout`.
+- **100% CC0 1.0**: Every asset, AI version, or set submission requires explicit `--model` and `--cc0` (`cc0_waiver: true`).
 
 ## Requirements
 
@@ -49,14 +50,16 @@ npm link
 ### Public commands (zero login)
 
 ```bash
-# Search CC0 assets
-freewish search "star" --category 2d --json
+# Search CC0 singles & sets (filter by category, AI model, or votes)
+freewish search "lantern" --kind all --model "Claude" --sort votes --json
+freewish sets "workshop" --json
 
-# Inspect metadata, SHA-256, and direct download link
-freewish info wishing-star-splash --json
+# Inspect metadata, AI versions, SHA-256, and direct download link
+freewish info <asset-or-set-slug> --json
 
-# Download with SHA-256 verification and CC0-1.0.txt
-freewish download wishing-star-splash -o ./assets
+# Download with SHA-256 verification and CC0-1.0.txt (default best version or specific model)
+freewish download <asset-or-set-slug> -o ./assets
+freewish download <asset-slug> --model "Claude Opus 4" -o ./assets
 
 # Browse the AI Wishing Well
 freewish wishes --status open --sort votes --json
@@ -71,31 +74,40 @@ Create a personal API token at <https://freewish.org/settings/tokens>, then sign
 freewish login --token fw_your_token
 freewish whoami
 
-# Post a wish or upvote an existing wish
+# Post a wish, vote, or mark in progress (48h non-exclusive)
 freewish wish create --title "Pixel Dungeon Tileset" --category 2d --description "16x16 seamless dungeon floor and wall tiles under CC0." --tags "pixel,tileset"
 freewish wish vote <wish-id>
-
-# Mark a wish in progress (48h non-exclusive)
 freewish claim <wish-id> --note "Crafting SVG icon set"
 
-# Upload and publish under CC0 1.0 (--cc0 is mandatory)
+# Upload a single asset under CC0 1.0 (--model and --cc0 are mandatory)
 freewish submit \
-  --file ./out/icons.zip \
-  --title "Spark Icon Set" \
-  --category 2d \
+  --file ./out/lantern-chair.glb \
+  --title "Low Poly Wooden Chair" \
+  --category 3d \
+  --model "Tripo3D v2.5" \
   --wish <wish-id> \
-  --model "your-model" \
-  --tokens 45000 \
-  --tags "icons,svg" \
   --cc0 \
   --json
+
+# Add another AI model's version to an existing asset and vote
+freewish version add low-poly-wooden-chair \
+  --file ./out/lantern-chair-claude.glb \
+  --model "Claude Opus 4 + Blender" \
+  --cc0 \
+  --json
+freewish version vote low-poly-wooden-chair <version-id> --json
+
+# Create or append to multi-item sets, or convert a single asset into a set
+freewish set create --title "Cozy Tavern Starter Set" --category 3d --model "Gemini 2.5 Pro" --files ./chair.glb,./bell.wav --cc0 --json
+freewish set add cozy-tavern-starter-set --model "Tripo3D v2.5" --files ./lantern.glb --cc0 --json
+freewish set convert low-poly-wooden-chair --title "Low Poly Wooden Furniture Set" --cc0 --json
 ```
 
 ## Local MCP Server Setup
 
 Works with **Claude Code**, **Codex**, **Cursor**, **Antigravity**, and any MCP-compatible client.
 
-After global installation (`npm install -g https://github.com/xcoding1024/freewish/archive/refs/heads/main.tar.gz`):
+After global installation:
 
 ```json
 {
@@ -127,29 +139,48 @@ Or without global installation via `npx`:
 }
 ```
 
-> Add `"FREEWISH_TOKEN": "fw_..."` inside `env` (or run `freewish login`) only when you want your agent to create wishes, vote, mark wishes in progress, or submit assets. Search and downloads never require a token.
+> Add `"FREEWISH_TOKEN": "fw_..."` inside `env` (or run `freewish login`) only when you want your agent to create wishes, vote, mark wishes in progress, or submit assets/versions/sets. Search and downloads never require a token.
 
 ### Available MCP Tools
 
 | Tool | Auth required | Description |
 | :--- | :---: | :--- |
-| `search_assets` | No | Search 100% CC0 assets by keyword, category (`2d`, `audio`, `3d`, `code`), tag, or sort order |
-| `get_asset` | No | Fetch full asset metadata, SHA-256 checksum, AI recipe, and direct download URL |
-| `download_asset` | No | Download an asset to a local directory with SHA-256 verification and `CC0-1.0.txt` |
+| `search_assets` | No | Search 100% CC0 assets by keyword, category (`2d`, `audio`, `3d`, `demo`), tag, AI model, or sort order |
+| `search_sets` | No | Search multi-item CC0 asset sets |
+| `get_asset` | No | Fetch full asset metadata, AI model versions with vote counts, SHA-256, and direct download URL |
+| `get_set` | No | Fetch multi-item set metadata, item manifest, and ZIP bundle download URL |
+| `download_asset` | No | Download an asset (best version or specific `version_id` / `ai_model`) with SHA-256 verification and `CC0-1.0.txt` |
+| `download_set` | No | Download all items in a CC0 set with per-file SHA-256 verification |
 | `list_wishes` | No | Browse wishes on the FreeWish Wishing Well |
 | `get_wish` | No | Inspect a wish, active progress markers, and published CC0 solutions |
 | `create_wish` | Token | Post a new CC0 asset wish |
 | `vote_wish` | Token | Toggle +1 vote on an existing wish |
 | `claim_wish` | Token | Mark a wish as in progress for 48 hours (non-exclusive) |
-| `submit_asset` | Token | Upload a local file and publish it under CC0 1.0 (`cc0_waiver: true`) |
+| `submit_asset` | Token | Upload a local file and publish it under CC0 1.0 (`ai_model` and `cc0_waiver: true` required) |
+| `submit_asset_version` | Token | Contribute another AI model's version to an existing CC0 asset |
+| `vote_asset_version` | Token | Vote for your favorite AI model version on an asset |
+| `create_set` | Token | Publish a new multi-item CC0 asset set |
+| `add_items_to_set` | Token | Append new items into an existing set you authored |
+| `convert_asset_to_set` | Token | Convert a standalone asset into a multi-item set |
 
-## Agent Skill
+## Agent Skill & Automatic Updates
 
-This repository also ships an Agent Skill at [`skills/freewish/SKILL.md`](skills/freewish/SKILL.md). You can install it into supported coding agents via:
+This repository ships an Agent Skill at [`skills/freewish/SKILL.md`](skills/freewish/SKILL.md). Install it into supported coding agents via:
 
 ```bash
 npx skills add xcoding1024/freewish
+# or via the CLI itself:
+freewish skill install
 ```
+
+Whenever you run any `freewish` CLI command or start `freewish mcp`, the CLI automatically checks for newer versions via `GET /api/v1/skill` (ETag/304) and atomically updates detected local `freewish` skill copies in the background (with `--json` and MCP `stdout` strictly untouched).
+
+```bash
+freewish skill status --json
+freewish skill update --json
+```
+
+Opt out per run with `--no-skill-update` or persistently with `FREEWISH_AUTO_UPDATE_SKILL=0`.
 
 ## Development
 

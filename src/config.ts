@@ -9,8 +9,18 @@ export interface CliConfig {
 
 const DEFAULT_API_URL = 'https://api.freewish.org';
 
+export function resolveHomeDir(): string {
+  const override = process.env.FREEWISH_HOME?.trim();
+  if (override) return override;
+  return homedir();
+}
+
+export function getConfigDir(): string {
+  return join(resolveHomeDir(), '.config', 'freewish');
+}
+
 export function getCredentialsPath(): string {
-  return join(homedir(), '.config', 'freewish', 'credentials.json');
+  return join(getConfigDir(), 'credentials.json');
 }
 
 export function loadCliConfig(overrides?: { apiUrl?: string; token?: string }): CliConfig {
@@ -44,7 +54,7 @@ export function saveCliConfig(config: CliConfig): string {
   try {
     chmodSync(credPath, 0o600);
   } catch {
-    // Ignore on platforms without POSIX chmod semantics.
+    // ignore on platforms without chmod semantics
   }
   return credPath;
 }

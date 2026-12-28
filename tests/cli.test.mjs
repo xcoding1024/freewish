@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -12,6 +12,10 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const execFileAsync = promisify(execFile);
 const CLI_BIN = resolve(import.meta.dirname, '..', 'dist', 'index.js');
+const BUNDLED_SKILL_MD = readFileSync(
+  resolve(import.meta.dirname, '..', 'skills', 'freewish', 'SKILL.md'),
+  'utf8'
+);
 
 function sha256Hex(buf) {
   return createHash('sha256').update(buf).digest('hex');
@@ -55,6 +59,10 @@ describe('freewish-cli & MCP integration', () => {
   const assets = new Map();
   const assetFiles = new Map();
   const uploads = new Map();
+  let skillReqCount = 0;
+  let skill304Count = 0;
+  const skillSha = sha256Hex(Buffer.from(BUNDLED_SKILL_MD, 'utf8'));
+  const skillEtag = `"${skillSha}"`;
 
   before(async () => {
     workDir = mkdtempSync(join(tmpdir(), 'freewish-cli-test-'));
@@ -68,6 +76,30 @@ describe('freewish-cli & MCP integration', () => {
 
       if (method === 'GET' && path === '/api/v1/auth/me') {
         sendJson(res, 200, { user: isAuthed ? mockUser : null });
+        return;
+      }
+
+      if (method === 'GET' && path === '/api/v1/skill') {
+        skillReqCount += 1;
+        if (req.headers['if-none-match'] === skillEtag) {
+          skill304Count += 1;
+          res.writeHead(304, { ETag: skillEtag });
+          res.end();
+          return;
+        }
+        const body = JSON.stringify({
+          name: 'freewish',
+          version: '0.2.0',
+          sha256: skillSha,
+          content: BUNDLED_SKILL_MD,
+          rawUrl: `${apiUrl}/api/v1/skill/raw`,
+        });
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+          ETag: skillEtag,
+        });
+        res.end(body);
         return;
       }
 
@@ -185,8 +217,12 @@ describe('freewish-cli & MCP integration', () => {
           license: 'CC0-1.0',
           cc0WaiverAcceptedAt: Date.now(),
           aiModel: body.aiModel,
+          aiModels: [body.aiModel],
           aiPrompt: body.aiPrompt,
           estimatedTokens: body.estimatedTokens,
+          bestVersionId: 'ver_test_001',
+          versionCount: 1,
+          bestVoteCount: 0,
           status: 'published',
           hfRepo: 'zdxjj/freewish-cc0-assets',
           hfPath: `assets/2d/${slug}/${rec.fileName}`,
@@ -194,6 +230,7 @@ describe('freewish-cli & MCP integration', () => {
           downloadUrl: `${apiUrl}/api/v1/assets/${slug}/download`,
           previewUrl: null,
           audioPreviewUrl: null,
+          demoUrl: null,
           codeManifest: [],
           fileName: rec.fileName,
           fileMime: rec.contentType,
@@ -261,11 +298,11 @@ describe('freewish-cli & MCP integration', () => {
     assert.match(helpOut, /\bmcp\b/);
 
     const { stdout: verOut } = await execFileAsync(process.execPath, [CLI_BIN, '--version']);
-    assert.equal(verOut.trim(), '0.1.0');
+    assert.equal(verOut.trim(), '0.2.0');
   });
 
   it('supports login, whoami, logout, wish workflow, presigned submit, SHA-256 download, and MCP stdio tools', async () => {
-    const env = { ...process.env, HOME: homeDir, FREEWISH_API_URL: '', FREEWISH_TOKEN: '' };
+    const env = { ...process.env, HOME: homeDir, FREEWISH_HOME: homeDir, FREEWISH_API_URL: '', FREEWISH_TOKEN: '' };
 
     await execFileAsync(
       process.execPath,
@@ -357,7 +394,7 @@ describe('freewish-cli & MCP integration', () => {
     await execFileAsync(process.execPath, [CLI_BIN, 'logout', '--json'], { env });
 
     // Public zero-auth search & download
-    const publicEnv = { ...process.env, HOME: homeDir, FREEWISH_API_URL: apiUrl, FREEWISH_TOKEN: '' };
+    const publicEnv = { ...process.env, HOME: homeDir, FREEWISH_HOME: homeDir, FREEWISH_API_URL: apiUrl, FREEWISH_TOKEN: '' };
     const { stdout: searchOut } = await execFileAsync(
       process.execPath,
       [CLI_BIN, 'search', 'amber', '--json'],
@@ -377,11 +414,13 @@ describe('freewish-cli & MCP integration', () => {
     assert.equal(existsSync(`${dlJson.outputPath}.CC0-1.0.txt`), true);
 
     // MCP stdio handshake & tool call
+    const mcpEnv = { ...process.env, HOME: homeDir, FREEWISH_HOME: homeDir };
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: [CLI_BIN, 'mcp', '--api', apiUrl],
+      env: Object.fromEntries(Object.entries(mcpEnv).filter(([, v]) => typeof v === 'string')),
     });
-    const client = new Client({ name: 'freewish-test-client', version: '0.1.0' });
+    const client = new Client({ name: 'freewish-test-client', version: '0.2.0' });
     await client.connect(transport);
     try {
       const tools = await client.listTools();
@@ -400,5 +439,46 @@ describe('freewish-cli & MCP integration', () => {
     } finally {
       await client.close();
     }
+  });
+
+  it('auto-checks and updates local Agent Skill on CLI runs with ETag 304 and opt-out support', async () => {
+    const skillHome = join(workDir, 'skill-auto-home');
+    const skillFile = join(skillHome, '.agents', 'skills', 'freewish', 'SKILL.md');
+    const oldSkill = '---\nname: freewish\ndescription: stale\n---\n# Stale\n';
+    mkdirSync(join(skillHome, '.agents', 'skills', 'freewish'), { recursive: true });
+    writeFileSync(skillFile, oldSkill, 'utf8');
+
+    const env = {
+      ...process.env,
+      HOME: skillHome,
+      FREEWISH_HOME: skillHome,
+      FREEWISH_API_URL: apiUrl,
+      FREEWISH_TOKEN: '',
+    };
+
+    const reqBefore = skillReqCount;
+    const res1 = await execFileAsync(process.execPath, [CLI_BIN, 'search', 'amber'], { env });
+    assert.match(res1.stderr, /\[freewish\] Auto-updated skill/);
+    assert.equal(readFileSync(skillFile, 'utf8'), BUNDLED_SKILL_MD);
+
+    const res2 = await execFileAsync(process.execPath, [CLI_BIN, 'search', 'amber', '--json'], { env });
+    assert.doesNotThrow(() => JSON.parse(res2.stdout));
+    assert.equal(res2.stderr, '');
+    assert.ok(skillReqCount >= reqBefore + 2);
+    assert.ok(skill304Count >= 1);
+
+    writeFileSync(skillFile, oldSkill, 'utf8');
+    await execFileAsync(process.execPath, [CLI_BIN, 'search', 'amber', '--no-skill-update', '--json'], {
+      env,
+    });
+    assert.equal(readFileSync(skillFile, 'utf8'), oldSkill);
+
+    const { stdout: updateOut } = await execFileAsync(
+      process.execPath,
+      [CLI_BIN, 'skill', 'update', '--json'],
+      { env }
+    );
+    assert.equal(JSON.parse(updateOut).status, 'updated');
+    assert.equal(readFileSync(skillFile, 'utf8'), BUNDLED_SKILL_MD);
   });
 });
