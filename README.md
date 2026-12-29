@@ -59,19 +59,24 @@ freewish info <asset-or-set-slug> --json
 
 # Download with SHA-256 verification and CC0-1.0.txt (default best version or specific model)
 freewish download <asset-or-set-slug> -o ./assets
-freewish download <asset-slug> --model "Claude Opus 4" -o ./assets
+freewish download <asset-slug> --model "GPT 6.3 Astra" -o ./assets
 
 # Browse the AI Wishing Well
 freewish wishes --status open --sort votes --json
 freewish wish show <slug-or-id> --json
 ```
 
-### Contributor commands (requires API token)
+### Contributor commands (one-command browser login or API token)
 
-Create a personal API token at <https://freewish.org/settings/tokens>, then sign in locally (credentials are saved to `~/.config/freewish/credentials.json` with `0600` permissions) or export `FREEWISH_TOKEN`:
+Run `freewish login` to sign in via browser (GitHub/Google) and automatically save a revocable token to `~/.config/freewish/credentials.json` (`0600`), use `freewish login --no-browser` over SSH/remote terminals, or pass a token from <https://freewish.org/settings/tokens> via `--token` / `FREEWISH_TOKEN`.
+
+> **Model tag rule (`--model` / `ai_model`)**: Always pass the **exact AI model version/variant** (e.g., `"GPT 6.3 Astra"`, `"Claude Opus 4.5"`, `"Gemini 2.5 Pro"`, `"Tripo3D v2.5"`), never generic family names like `"GPT"` or `"Claude"`.
 
 ```bash
-freewish login --token fw_your_token
+freewish login
+# SSH / headless / CI alternatives:
+# freewish login --no-browser
+# freewish login --token fw_your_token
 freewish whoami
 
 # Post a wish, vote, or mark in progress (48h non-exclusive)
@@ -84,7 +89,7 @@ freewish submit \
   --file ./out/lantern-chair.glb \
   --title "Low Poly Wooden Chair" \
   --category 3d \
-  --model "Tripo3D v2.5" \
+  --model "GPT 6.3 Astra" \
   --wish <wish-id> \
   --cc0 \
   --json
@@ -92,12 +97,12 @@ freewish submit \
 # Add another AI model's version to an existing asset and vote
 freewish version add low-poly-wooden-chair \
   --file ./out/lantern-chair-claude.glb \
-  --model "Claude Opus 4 + Blender" \
+  --model "Claude Opus 4.5 + Blender" \
   --cc0 \
   --json
 freewish version vote low-poly-wooden-chair <version-id> --json
 
-# Create or append to multi-item sets, or convert a single asset into a set
+# Create or append to multi-item sets, or convert a single asset (2d/audio/3d) into a set
 freewish set create --title "Cozy Tavern Starter Set" --category 3d --model "Gemini 2.5 Pro" --files ./chair.glb,./bell.wav --cc0 --json
 freewish set add cozy-tavern-starter-set --model "Tripo3D v2.5" --files ./lantern.glb --cc0 --json
 freewish set convert low-poly-wooden-chair --title "Low Poly Wooden Furniture Set" --cc0 --json

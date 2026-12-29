@@ -37,7 +37,7 @@ function readPackageVersion() {
 }
 export const CLI_VERSION = readPackageVersion();
 export const FREEWISH_SKILL_NAME = 'freewish';
-export const FREEWISH_SKILL_VERSION = '0.2.0';
+export const FREEWISH_SKILL_VERSION = '0.3.0';
 export const FREEWISH_SKILL_RAW_FALLBACK_URL = 'https://raw.githubusercontent.com/xcoding1024/freewish/main/skills/freewish/SKILL.md';
 export const FREEWISH_SKILL_MIN_BYTES = 100;
 export const FREEWISH_SKILL_MAX_BYTES = 256 * 1024;

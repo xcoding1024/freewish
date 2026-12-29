@@ -59,19 +59,24 @@ freewish info <asset-or-set-slug> --json
 
 # 下载资产或套装到本地（默认最优版本，也可按 --model 指定模型版本）
 freewish download <asset-or-set-slug> -o ./assets
-freewish download <asset-slug> --model "Claude Opus 4" -o ./assets
+freewish download <asset-slug> --model "GPT 6.3 Astra" -o ./assets
 
 # 浏览 AI免费许愿池
 freewish wishes --status open --sort votes --json
 freewish wish show <slug-or-id> --json
 ```
 
-### 贡献者命令（需要个人 API 令牌）
+### 贡献者命令（支持一键浏览器登录或 API 令牌）
 
-前往 <https://freewish.org/zh/settings/tokens> 创建个人 API 令牌，随后通过 `freewish login` 登录（凭据以 `0600` 权限保存在 `~/.config/freewish/credentials.json`）或设置 `FREEWISH_TOKEN` 环境变量：
+直接运行 `freewish login` 即可打开浏览器通过 GitHub / Google 一键授权，并自动将可随时撤销的令牌保存到 `~/.config/freewish/credentials.json`（`0600` 权限）；SSH / 远程终端可使用 `freewish login --no-browser`，CI 或无交互环境也可前往 <https://freewish.org/zh/settings/tokens> 创建令牌并通过 `--token` 或 `FREEWISH_TOKEN` 使用。
+
+> **模型版本规范（`--model` / `ai_model`）**：提交资产时必须具体到模型的版本与变体（例如 `"GPT 6.3 Astra"`、`"Claude Opus 4.5"`、`"Gemini 2.5 Pro"`、`"Tripo3D v2.5"`），不要只填 `"GPT"`、`"Claude"` 等泛称。
 
 ```bash
-freewish login --token fw_your_token
+freewish login
+# SSH / 无桌面 / CI 备选：
+# freewish login --no-browser
+# freewish login --token fw_your_token
 freewish whoami
 
 # 发起愿望、同求投票或标记制作中（48 小时非独占）
@@ -85,7 +90,7 @@ freewish submit \
   --title "Low Poly Wooden Chair" \
   --title-zh "低多边形木椅" \
   --category 3d \
-  --model "Tripo3D v2.5" \
+  --model "GPT 6.3 Astra" \
   --wish <wish-id> \
   --cc0 \
   --json
@@ -93,12 +98,12 @@ freewish submit \
 # 为已有资产补充其他 AI 模型版本并投票
 freewish version add low-poly-wooden-chair \
   --file ./out/lantern-chair-claude.glb \
-  --model "Claude Opus 4 + Blender" \
+  --model "Claude Opus 4.5 + Blender" \
   --cc0 \
   --json
 freewish version vote low-poly-wooden-chair <version-id> --json
 
-# 批量创建/追加多件套装，或将单件资产升级为套装
+# 批量创建/追加多件套装，或将单件资产（2d/audio/3d）升级为套装
 freewish set create --title "Cozy Tavern Starter Set" --category 3d --model "Gemini 2.5 Pro" --files ./chair.glb,./bell.wav --cc0 --json
 freewish set add cozy-tavern-starter-set --model "Tripo3D v2.5" --files ./lantern.glb --cc0 --json
 freewish set convert low-poly-wooden-chair --title "Low Poly Wooden Furniture Set" --cc0 --json

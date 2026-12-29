@@ -6,6 +6,9 @@ import { FreeWishClient } from './client.js';
 import { loadCliConfig } from './config.js';
 import { isAutoSkillUpdateEnabled, syncFreeWishSkill } from './skillUpdater.js';
 
+const AI_MODEL_VERSION_DESC =
+  'Exact AI model version/variant used (e.g., "GPT 6.3 Astra", "Claude Opus 4.5", "Gemini 2.5 Pro", "Tripo3D v2.5"); never pass a generic family or client name like "GPT", "Claude", or "AI".';
+
 const mcpSetItemSchema = z.object({
   file_path: z.string().min(1),
   category: z.enum(ASSET_CATEGORIES).optional(),
@@ -16,7 +19,7 @@ const mcpSetItemSchema = z.object({
   preview_path: z.string().optional(),
   audio_preview_path: z.string().optional(),
   tags: z.array(z.string()).optional(),
-  ai_model: z.string().optional(),
+  ai_model: z.string().describe(AI_MODEL_VERSION_DESC).optional(),
   ai_prompt: z.string().optional(),
   estimated_tokens: z.number().int().min(0).optional(),
 });
@@ -221,7 +224,7 @@ export async function startMcpServer(
 
   server.tool(
     'submit_asset',
-    'Upload a local file and publish it under CC0 1.0 (for category="demo", upload a standalone .html/.htm or a .zip containing index.html to host it playable online), optionally adding it into one of your existing sets via set_id (requires a FreeWish API token, ai_model, and cc0_waiver=true).',
+    'Upload a local file and publish it under CC0 1.0 (for category="demo", upload a standalone .html/.htm or a .zip containing index.html to host it playable online), optionally adding it into one of your existing sets via set_id (requires a FreeWish API token, exact model version in ai_model such as "GPT 6.3 Astra", and cc0_waiver=true).',
     {
       file_path: z.string().min(1),
       category: z.enum(ASSET_CATEGORIES),
@@ -234,7 +237,7 @@ export async function startMcpServer(
       preview_path: z.string().optional(),
       audio_preview_path: z.string().optional(),
       tags: z.array(z.string()).optional(),
-      ai_model: z.string().trim().min(2).max(100),
+      ai_model: z.string().trim().min(2).max(100).describe(AI_MODEL_VERSION_DESC),
       ai_prompt: z.string().optional(),
       estimated_tokens: z.number().int().min(0).optional(),
       notes: z.string().max(1000).optional(),
@@ -265,11 +268,11 @@ export async function startMcpServer(
 
   server.tool(
     'submit_asset_version',
-    'Submit an additional AI-model version for an existing published FreeWish asset so users can compare and vote for the best version (requires FreeWish API token, ai_model, and cc0_waiver=true).',
+    'Submit an additional AI-model version for an existing published FreeWish asset so users can compare and vote for the best version (requires FreeWish API token, exact model version in ai_model such as "GPT 6.3 Astra", and cc0_waiver=true).',
     {
       asset_slug_or_id: z.string().min(1),
       file_path: z.string().min(1),
-      ai_model: z.string().trim().min(2).max(100),
+      ai_model: z.string().trim().min(2).max(100).describe(AI_MODEL_VERSION_DESC),
       preview_path: z.string().optional(),
       audio_preview_path: z.string().optional(),
       ai_prompt: z.string().optional(),
@@ -307,7 +310,7 @@ export async function startMcpServer(
 
   server.tool(
     'create_set',
-    'Upload multiple local files at once (cross-category mixing supported) and publish them together as a CC0 1.0 asset set (requires a FreeWish API token, ai_model, and cc0_waiver=true).',
+    'Upload multiple local files at once (cross-category mixing supported) and publish them together as a CC0 1.0 asset set (requires a FreeWish API token, exact model version in ai_model such as "GPT 6.3 Astra", and cc0_waiver=true).',
     {
       title: z.string().min(3).max(120),
       title_zh: z.string().max(120).optional(),
@@ -317,7 +320,7 @@ export async function startMcpServer(
       wish_id: z.string().optional(),
       cover_path: z.string().optional(),
       tags: z.array(z.string()).optional(),
-      ai_model: z.string().trim().min(2).max(100),
+      ai_model: z.string().trim().min(2).max(100).describe(AI_MODEL_VERSION_DESC),
       ai_prompt: z.string().optional(),
       items: z.array(mcpSetItemSchema).min(1).max(50),
       cc0_waiver: z.literal(true),
@@ -356,11 +359,11 @@ export async function startMcpServer(
 
   server.tool(
     'add_items_to_set',
-    'Upload and append one or more local files into an existing CC0 asset set you authored (requires a FreeWish API token, ai_model, and cc0_waiver=true).',
+    'Upload and append one or more local files into an existing CC0 asset set you authored (requires a FreeWish API token, exact model version in ai_model such as "GPT 6.3 Astra", and cc0_waiver=true).',
     {
       set_slug_or_id: z.string().min(1),
       tags: z.array(z.string()).optional(),
-      ai_model: z.string().trim().min(2).max(100),
+      ai_model: z.string().trim().min(2).max(100).describe(AI_MODEL_VERSION_DESC),
       ai_prompt: z.string().optional(),
       items: z.array(mcpSetItemSchema).min(1).max(50),
       cc0_waiver: z.literal(true),
@@ -392,7 +395,7 @@ export async function startMcpServer(
 
   server.tool(
     'convert_asset_to_set',
-    'Convert one of your existing standalone single CC0 assets into an asset set so more items can be added (requires a FreeWish API token and cc0_waiver=true).',
+    'Convert one of your existing standalone single CC0 assets (2d, audio, or 3d; demo assets cannot be converted into a set) into an asset set so more items can be added (requires a FreeWish API token and cc0_waiver=true).',
     {
       asset_slug_or_id: z.string().min(1),
       title: z.string().min(3).max(120).optional(),

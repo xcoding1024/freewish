@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { hostname } from 'node:os';
 import { CLI_VERSION, formatBytes, normalizeTags } from './shared.js';
 import { FreeWishClient } from './client.js';
 import { clearCliConfig, loadCliConfig, saveCliConfig } from './config.js';
@@ -88,25 +90,27 @@ Public commands (zero login):
   wishes [--status open|granted|all] [--category c] [--sort votes|latest] [--limit n] [--json]
   wish show <slug> [--json]
 
-Contributor commands (requires API token):
-  login --token <fw_...> [--api <url>]
+Contributor commands (run "freewish login" once to sign in via browser):
+  login [--no-browser] [--name "..."] [--token <fw_...>] [--api <url>]
   logout
   whoami [--json]
   wish create --title "..." --category <cat> --description "..." [--title-zh "..."] [--description-zh "..."] [--tags a,b] [--json]
   wish vote <wish-id> [--json]
   claim <wish-id> [--note "..."] [--json]
-  submit --file <path> --title "..." --category <cat> --model "..." --cc0 [--set <set-slug-or-id>] [--summary "..."]
+  submit --file <path> --title "..." --category <cat> --model "<exact-model-version>" --cc0 [--set <set-slug-or-id>] [--summary "..."]
          [--title-zh "..."] [--summary-zh "..."] [--wish <id>] [--preview <path>] [--audio-preview <path>]
          [--prompt "..."] [--tokens <n>] [--notes "..."] [--tags a,b] [--json]
-  version add <asset-slug> --file <path> --model "..." --cc0 [--notes "..."] [--preview <path>]
+  version add <asset-slug> --file <path> --model "<exact-model-version>" --cc0 [--notes "..."] [--preview <path>]
               [--audio-preview <path>] [--prompt "..."] [--tokens <n>] [--json]
   version vote <asset-slug> <version-id> [--json]
-  set create --title "..." --category <cat> --model "..." --files <p1,p2,...> --cc0 [--summary "..."] [--title-zh "..."]
+  set create --title "..." --category <cat> --model "<exact-model-version>" --files <p1,p2,...> --cc0 [--summary "..."] [--title-zh "..."]
              [--summary-zh "..."] [--wish <id>] [--cover <path>] [--prompt "..."] [--tags a,b] [--json]
-  set add <set-slug-or-id> --model "..." --files <p1,p2,...> --cc0 [--category <cat>] [--title "..."] [--summary "..."]
+  set add <set-slug-or-id> --model "<exact-model-version>" --files <p1,p2,...> --cc0 [--category <cat>] [--title "..."] [--summary "..."]
           [--prompt "..."] [--tokens <n>] [--tags a,b] [--json]
   set convert <asset-slug-or-id> --cc0 [--title "..."] [--title-zh "..."] [--summary "..."]
-              [--summary-zh "..."] [--category <cat>] [--tags a,b] [--json]
+              [--summary-zh "..."] [--category <cat>] [--tags a,b] [--json]   (2d/audio/3d only)
+
+  Note: --model must specify the exact AI model version/variant (e.g. "GPT 6.3 Astra", "Claude Opus 4.5", "Gemini 2.5 Pro").
 
 Agent integration:
   mcp [--api <url>] [--token <fw_...>]   Start local stdio MCP server
@@ -128,6 +132,27 @@ function output(data, asJson, human) {
     }
     else {
         process.stdout.write(`${human}\n`);
+    }
+}
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+function tryOpenBrowser(url) {
+    try {
+        const [bin, args] = process.platform === 'darwin'
+            ? ['open', [url]]
+            : process.platform === 'win32'
+                ? ['cmd', ['/c', 'start', '', url]]
+                : ['xdg-open', [url]];
+        const child = spawn(bin, args, { detached: true, stdio: 'ignore' });
+        child.on('error', () => {
+            // Ignore spawn failure in headless/SSH environments.
+        });
+        child.unref();
+        return true;
+    }
+    catch {
+        return false;
     }
 }
 async function settleAutoSkillSync(pending, asJson) {
@@ -235,13 +260,88 @@ async function runSkillCommand(positionals, flags, apiUrl, asJson) {
 async function runCliCommand(cmd, parsedArgs, overrides, asJson) {
     const { positionals, flags } = parsedArgs;
     if (cmd === 'login') {
-        const token = strFlag(flags, 'token');
-        if (!token)
-            throw new Error('Missing --token <fw_...>');
         const cfg = loadCliConfig(overrides);
-        const savedPath = saveCliConfig({ apiUrl: cfg.apiUrl, token });
-        output({ ok: true, apiUrl: cfg.apiUrl, credentialsPath: savedPath }, asJson, `Saved credentials to ${savedPath}`);
-        return;
+        const manualToken = strFlag(flags, 'token');
+        if (manualToken) {
+            const verifyClient = new FreeWishClient({ apiUrl: cfg.apiUrl, token: manualToken });
+            let verifiedUser = null;
+            if (flags['skip-verify'] !== true) {
+                const who = await verifyClient.whoami();
+                if (!who.user) {
+                    throw new Error('Invalid or revoked FreeWish API token. Run "freewish login" to sign in via browser, or create a new token at https://freewish.org/settings/tokens.');
+                }
+                verifiedUser = who.user;
+            }
+            const savedPath = saveCliConfig({ apiUrl: cfg.apiUrl, token: manualToken });
+            output({ ok: true, apiUrl: cfg.apiUrl, credentialsPath: savedPath, user: verifiedUser }, asJson, verifiedUser
+                ? `Logged in as ${verifiedUser.displayName} (@${verifiedUser.handle})\nSaved credentials to ${savedPath}`
+                : `Saved credentials to ${savedPath}`);
+            return;
+        }
+        const client = new FreeWishClient({ apiUrl: cfg.apiUrl });
+        const defaultDeviceName = `freewish CLI (${hostname() || 'terminal'})`.slice(0, 64);
+        const deviceName = (strFlag(flags, 'name') || defaultDeviceName).slice(0, 64);
+        const started = await client.startCliAuth(deviceName);
+        const noBrowser = flags['no-browser'] === true ||
+            Boolean(process.env.CI) ||
+            process.env.FREEWISH_NO_BROWSER === '1' ||
+            process.env.FREEWISH_NO_BROWSER?.toLowerCase() === 'true';
+        let browserOpened = false;
+        if (!noBrowser) {
+            browserOpened = tryOpenBrowser(started.verificationUriComplete);
+        }
+        const promptLines = [
+            '',
+            browserOpened
+                ? 'Opened your browser to complete FreeWish sign-in.'
+                : 'Open this URL in your browser to sign in to FreeWish:',
+            `  ${started.verificationUriComplete}`,
+            '',
+            `One-time verification code: ${started.userCode}`,
+            `Waiting for browser approval... (expires in ${Math.max(1, Math.round(started.expiresIn / 60))}m; press Ctrl+C to cancel)`,
+            '',
+        ].join('\n');
+        if (asJson) {
+            process.stderr.write(promptLines);
+        }
+        else {
+            process.stdout.write(promptLines);
+        }
+        const envPollOverride = Number(process.env.FREEWISH_LOGIN_POLL_MS);
+        let intervalMs = Number.isFinite(envPollOverride) && envPollOverride >= 50
+            ? envPollOverride
+            : Math.max(500, started.interval * 1000);
+        const deadline = Date.now() + started.expiresIn * 1000;
+        while (Date.now() < deadline) {
+            await sleep(intervalMs);
+            const poll = await client.pollCliAuth(started.deviceCode);
+            if (poll.status === 'authorization_pending') {
+                continue;
+            }
+            if (poll.status === 'slow_down') {
+                intervalMs = Math.max(intervalMs + 1000, poll.interval * 1000);
+                continue;
+            }
+            if (poll.status === 'access_denied') {
+                throw new Error('Authorization was denied in the browser.');
+            }
+            if (poll.status === 'expired_token') {
+                throw new Error('Login code expired. Run "freewish login" to try again.');
+            }
+            if (poll.status === 'approved') {
+                const savedPath = saveCliConfig({ apiUrl: cfg.apiUrl, token: poll.token });
+                output({
+                    ok: true,
+                    apiUrl: cfg.apiUrl,
+                    credentialsPath: savedPath,
+                    user: poll.user,
+                    tokenId: poll.tokenId,
+                    tokenPrefix: poll.tokenPrefix,
+                }, asJson, `Logged in as ${poll.user.displayName} (@${poll.user.handle})\nSaved credentials to ${savedPath}`);
+                return;
+            }
+        }
+        throw new Error('Login timed out waiting for browser approval. Run "freewish login" to try again.');
     }
     if (cmd === 'logout') {
         clearCliConfig();

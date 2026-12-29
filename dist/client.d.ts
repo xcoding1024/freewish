@@ -1,4 +1,4 @@
-import { type AssetCategory, type AssetDTO, type AssetSetDTO, type AssetVersionDTO, type CatalogItemDTO, type CatalogKind, type PaginatedResponse, type UserSummaryDTO, type WishDTO } from './shared.js';
+import { type AssetCategory, type AssetDTO, type AssetSetDTO, type AssetVersionDTO, type CatalogItemDTO, type CatalogKind, type CliAuthPollResponseDTO, type CliAuthStartResponseDTO, type PaginatedResponse, type UserSummaryDTO, type WishDTO } from './shared.js';
 import type { CliConfig } from './config.js';
 export interface LocalSetItemInput {
     filePath: string;
@@ -23,6 +23,8 @@ export declare class FreeWishClient {
     whoami(): Promise<{
         user: UserSummaryDTO | null;
     }>;
+    startCliAuth(deviceName?: string): Promise<CliAuthStartResponseDTO>;
+    pollCliAuth(deviceCode: string): Promise<CliAuthPollResponseDTO>;
     searchAssets(params: {
         q?: string;
         category?: AssetCategory;

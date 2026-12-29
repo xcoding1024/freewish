@@ -79,6 +79,29 @@ describe('freewish-cli & MCP integration', () => {
         return;
       }
 
+      if (method === 'POST' && path === '/api/v1/auth/cli/start') {
+        sendJson(res, 201, {
+          deviceCode: 'dev_code_test_1234567890abcdef',
+          userCode: 'TEST-9988',
+          verificationUri: 'https://freewish.org/cli-auth',
+          verificationUriComplete: 'https://freewish.org/cli-auth?code=TEST-9988',
+          expiresIn: 600,
+          interval: 1,
+        });
+        return;
+      }
+
+      if (method === 'POST' && path === '/api/v1/auth/cli/poll') {
+        sendJson(res, 200, {
+          status: 'approved',
+          token: validToken,
+          tokenId: 'tok_1',
+          tokenPrefix: validToken.slice(0, 10),
+          user: mockUser,
+        });
+        return;
+      }
+
       if (method === 'GET' && path === '/api/v1/skill') {
         skillReqCount += 1;
         if (req.headers['if-none-match'] === skillEtag) {
@@ -298,7 +321,30 @@ describe('freewish-cli & MCP integration', () => {
     assert.match(helpOut, /\bmcp\b/);
 
     const { stdout: verOut } = await execFileAsync(process.execPath, [CLI_BIN, '--version']);
-    assert.equal(verOut.trim(), '0.2.0');
+    assert.equal(verOut.trim(), '0.3.0');
+  });
+
+  it('supports interactive Device Flow login via freewish login --no-browser', async () => {
+    const devHome = join(workDir, 'device-home');
+    mkdirSync(devHome, { recursive: true });
+    const env = {
+      ...process.env,
+      HOME: devHome,
+      FREEWISH_HOME: devHome,
+      FREEWISH_API_URL: apiUrl,
+      FREEWISH_TOKEN: '',
+      FREEWISH_AUTO_UPDATE_SKILL: '0',
+      FREEWISH_LOGIN_POLL_MS: '60',
+    };
+    const { stdout, stderr } = await execFileAsync(
+      process.execPath,
+      [CLI_BIN, 'login', '--no-browser', '--json'],
+      { env }
+    );
+    assert.match(stderr, /TEST-9988/);
+    const loginJson = JSON.parse(stdout);
+    assert.equal(loginJson.ok, true);
+    assert.equal(loginJson.user.handle, 'cli-tester');
   });
 
   it('supports login, whoami, logout, wish workflow, presigned submit, SHA-256 download, and MCP stdio tools', async () => {

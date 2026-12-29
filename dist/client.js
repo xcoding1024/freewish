@@ -43,7 +43,8 @@ export class FreeWishClient {
         const res = await fetch(`${this.config.apiUrl}${path}`, init);
         if (!res.ok) {
             const errText = await res.text().catch(() => '');
-            throw new Error(`HTTP ${res.status} on ${path}: ${errText || res.statusText}`);
+            const authHint = res.status === 401 ? ' (Run "freewish login" to sign in via browser, or set FREEWISH_TOKEN.)' : '';
+            throw new Error(`HTTP ${res.status} on ${path}: ${errText || res.statusText}${authHint}`);
         }
         return (await res.json());
     }
@@ -58,6 +59,20 @@ export class FreeWishClient {
     }
     async whoami() {
         return this.request('/api/v1/auth/me', { headers: this.headers(true, false) });
+    }
+    async startCliAuth(deviceName) {
+        return this.request('/api/v1/auth/cli/start', {
+            method: 'POST',
+            headers: this.headers(false, true),
+            body: JSON.stringify(deviceName ? { deviceName } : {}),
+        });
+    }
+    async pollCliAuth(deviceCode) {
+        return this.request('/api/v1/auth/cli/poll', {
+            method: 'POST',
+            headers: this.headers(false, true),
+            body: JSON.stringify({ deviceCode }),
+        });
     }
     async searchAssets(params) {
         const qs = new URLSearchParams();

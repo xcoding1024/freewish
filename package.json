@@ -1,6 +1,6 @@
 {
   "name": "freewish-cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "CLI, local stdio MCP server, and Agent Skill for FreeWish (freewish.org) — 100% CC0 public-domain open-source assets & AI Wishing Well.",
   "license": "MIT",
   "type": "module",

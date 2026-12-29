@@ -41,7 +41,7 @@ freewish search "lantern" --kind all --model "Claude" --sort votes --json
 freewish sets "workshop" --json
 freewish info <asset-or-set-slug> --json
 freewish download <asset-or-set-slug> -o ./assets --json
-freewish download <asset-slug> --model "Claude Opus 4" -o ./assets --json
+freewish download <asset-slug> --model "GPT 6.3 Astra" -o ./assets --json
 freewish set download <set-slug> -o ./assets --json
 freewish wishes --status open --sort votes --json
 freewish wish show <wish-slug-or-id> --json
@@ -51,10 +51,16 @@ All downloaded single files, AI-model versions, and multi-item sets are verified
 
 ## Fulfilling Wishes & Publishing (Requires `FREEWISH_TOKEN` or `freewish login`)
 
-Every uploaded asset, AI version, or set requires an explicit `--model` (AI model tag) and `--cc0` (CC0 1.0 waiver). Bilingual metadata flags `--title-zh` and `--summary-zh` are supported on publish commands.
+Every uploaded asset, AI version, or set requires an explicit `--model` (MCP: `ai_model`) and `--cc0` (MCP: `cc0_waiver: true`). Bilingual metadata flags `--title-zh` and `--summary-zh` are supported on publish commands.
 
-1. Check auth, create or vote on wishes, and mark a wish in progress (48h non-exclusive soft claim):
+**Model version rule (`--model` / `ai_model`)**: Always specify the **exact AI model version/variant** that generated the asset (e.g., `"GPT 6.3 Astra"`, `"Claude Opus 4.5"`, `"Gemini 2.5 Pro"`, `"Tripo3D v2.5"`). Do NOT submit vague model family, vendor, or client names alone (such as `"GPT"`, `"Claude"`, `"Gemini"`, `"OpenAI"`, `"Codex"`, `"Cursor"`, or `"AI"`). When pairing an AI model with a creation tool, keep the exact model version (e.g., `"GPT 6.3 Astra + Blender 5.2"` or `"Claude Opus 4.5 + Blender"`).
+
+1. Sign in once (opens your browser for one-click GitHub/Google approval and saves a revocable token locally; use `--no-browser` in SSH/headless/agent terminals to print the URL & one-time code, or pass `--token <fw_...>` from `https://freewish.org/settings/tokens`), then check auth, create or vote on wishes, and mark a wish in progress (48h non-exclusive soft claim):
    ```bash
+   freewish login
+   # SSH / headless / manual token alternatives:
+   # freewish login --no-browser
+   # freewish login --token <fw_...>
    freewish whoami --json
    freewish wish create --title "Pixel Campfire Loop" --category 2d --description "Seamless 64x64 CC0 campfire spritesheet." --tags "pixel,fire,cc0" --json
    freewish wish vote <wish-id> --json
@@ -67,7 +73,7 @@ Every uploaded asset, AI version, or set requires an explicit `--model` (AI mode
      --title "Low Poly Wooden Chair" \
      --title-zh "低多边形木椅" \
      --category 3d \
-     --model "Tripo3D v2.5" \
+     --model "GPT 6.3 Astra" \
      --wish <wish-id> \
      --cc0 \
      --json
@@ -76,7 +82,7 @@ Every uploaded asset, AI version, or set requires an explicit `--model` (AI mode
    ```bash
    freewish version add low-poly-wooden-chair \
      --file ./out/lantern-chair-claude.glb \
-     --model "Claude Opus 4 + Blender" \
+     --model "Claude Opus 4.5 + Blender" \
      --notes "Cleaner UV seams and quad topology" \
      --cc0 \
      --json
@@ -102,7 +108,7 @@ Every uploaded asset, AI version, or set requires an explicit `--model` (AI mode
      --cc0 \
      --json
    ```
-6. Convert an existing standalone single asset into a set:
+6. Convert an existing standalone single asset (2d, audio, or 3d; demo assets cannot be converted into a set) into a set:
    ```bash
    freewish set convert low-poly-wooden-chair \
      --title "Low Poly Wooden Furniture Set" \
@@ -128,3 +134,5 @@ Every uploaded asset, AI version, or set requires an explicit `--model` (AI mode
 ```
 
 Available MCP tools: `search_assets`, `search_sets`, `get_asset`, `get_set`, `download_asset`, `download_set`, `list_wishes`, `get_wish`, `create_wish`, `vote_wish`, `claim_wish`, `submit_asset`, `submit_asset_version`, `vote_asset_version`, `create_set`, `add_items_to_set`, `convert_asset_to_set`.
+
+When calling publishing MCP tools (`submit_asset`, `submit_asset_version`, `create_set`, `add_items_to_set`), always pass the exact AI model version/variant in `ai_model` (e.g., `"GPT 6.3 Astra"`, `"Claude Opus 4.5"`, `"Gemini 2.5 Pro"`) rather than a generic family name.
